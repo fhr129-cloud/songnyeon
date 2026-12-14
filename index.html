@@ -78,11 +78,12 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .s-title{font-size:3.2vw;font-weight:700;color:#c9ccd1}
 .s-big{font-size:9vw;font-weight:800;margin:3vh 0 1vh;font-variant-numeric:tabular-nums}
 .s-sub{font-size:2.4vw;color:#9aa0a6}
-.pod{width:min(80vw,1100px);margin-top:4vh}
-.pr{display:grid;grid-template-columns:12vw 1fr 14vw;align-items:center;padding:2.4vh 2vw;border-bottom:1px solid #33373c;font-size:3.6vw}
+.pod{width:min(90vw,1500px);margin-top:4vh}
+.pr{display:grid;grid-template-columns:9vw minmax(0,1fr) 9vw;align-items:center;padding:2.4vh 2vw;border-bottom:1px solid #33373c;font-size:3.6vw}
+.pr .nm{white-space:nowrap;overflow:hidden;min-width:0}
 .pr .r{font-weight:800;color:#e0a458;text-align:left}
 .pr .nm{text-align:left;font-weight:700}
-.pr .sc{text-align:right;color:#9aa0a6;font-size:2.6vw;font-variant-numeric:tabular-nums}
+.pr .sc{text-align:right;color:#9aa0a6;font-size:.72em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pr.hid .nm,.pr.hid .sc{color:#4a4f55}
 .pod .pr{transition:opacity .4s}
 .pod.focus .pr:not(.spin){opacity:.25}
@@ -339,6 +340,7 @@ function viewAdmin() {
     $('#tc').innerHTML = `<div class="box"><div class="fl">
       <label>행사명</label><input id="sTitle" value="${esc(c.title || '2026 온정F&B 송년회')}">
       <label>참가팀</label><div><div id="tm">${(c.teams && c.teams.length ? c.teams : ['', '', '']).map(tmRow).join('')}</div>${locked ? '' : '<button class="abtn sec" id="tmAdd">+ 팀 추가</button>'}</div>
+      <label>발표 순위</label><select id="sPlaces">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}"${(c.places || 3) === i + 1 ? ' selected' : ''}>${i + 1}위까지</option>`).join('')}</select>
       <label>상품</label><div><div id="pz">${(c.prizes && c.prizes.length ? c.prizes : [{ name: '', count: 1 }]).map(pzRow).join('')}</div><button class="abtn sec" id="pzAdd">+ 상품 추가</button></div>
       <label>추첨 대상</label><select id="sMode">
         <option value="all"${c.drawMode !== 'voted' ? ' selected' : ''}>나눠준 번호 전체</option>
@@ -355,7 +357,7 @@ function viewAdmin() {
       const teams = $$('#tm .tmn').map(i => i.value.trim()).filter(Boolean);
       const prizes = $$('#pz .pzr').map(r => ({ name: r.querySelector('.pzn').value.trim(), count: +r.querySelector('.pzc').value })).filter(p => p.name);
       if (teams.length < 3) return msg('#sMsg', '참가팀은 3팀 이상이어야 해요');
-      const data = { title: $('#sTitle').value.trim(), teams, prizes, drawMode: $('#sMode').value, lastNo: +$('#sLast').value || 0 };
+      const data = { title: $('#sTitle').value.trim(), teams, prizes, drawMode: $('#sMode').value, lastNo: +$('#sLast').value || 0, places: +$('#sPlaces').value || 3 };
       if (!D.cfg.status) data.status = 'ready';
       try { await setDoc(cfgRef, data, { merge: true }); msg('#sMsg', '저장했어요', true); }
       catch { msg('#sMsg', '저장 실패 (관리자 권한 확인)'); }
@@ -530,6 +532,8 @@ function viewScreen() {
   document.body.className = 'scr';
   let reveal = 0, busy = false, spinRow = -1, fresh = -1, sound = true;
   const D = liveData(() => { if (!busy) paint(); });
+  const places = () => Math.max(1, Math.min(D.cfg.places || 3, (D.cfg.teams || []).length || 1));
+  const fit = el => { el.style.fontSize = ''; const w = el.clientWidth; if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * .97) + 'px'; };
 
   /* 효과음 (드럼롤 · 심벌 · 팡파레) */
   let actx, nbuf;
@@ -578,17 +582,18 @@ function viewScreen() {
         <div class="s-sub">${c.status === 'open' ? '투표 진행 중 · 카드의 QR을 찍어 주세요' : '투표 준비 중'}</div></div>`;
       return;
     }
-    const top = ranking(c.teams, D.votes).slice(0, 3);
-    const rows = [0, 1, 2].map(i => {
-      const x = top[i]; if (!x) return '';
-      const shown = reveal >= 3 - i, spin = spinRow === i;
+    const N = places(), top = ranking(c.teams, D.votes).slice(0, N);
+    const rowStyle = `font-size:min(3.6vw,${(68 / N * .42).toFixed(2)}vh);padding:${Math.min(2.4, 12 / N).toFixed(2)}vh 2vw`;
+    const rows = top.map((x, i) => {
+      const shown = reveal >= N - i, spin = spinRow === i;
       const cls = ['pr', shown ? '' : 'hid', spin ? 'spin' : '', fresh === i ? 'pop' : '', shown && i === 0 ? 'win' : ''].filter(Boolean).join(' ');
-      return `<div class="${cls}" data-i="${i}"><span class="r">${x.rank}위</span>
+      return `<div class="${cls}" data-i="${i}" style="${rowStyle}"><span class="r">${x.rank}위</span>
         <span class="nm">${shown || spin ? esc(x.name) : '?'}</span><span class="sc" data-s="${x.score}">${shown ? (fresh === i ? 0 : x.score) + '점' : ''}</span></div>`;
     }).join('');
     const ttl = spinRow === 0 ? '대망의 1위는…' : `${esc(c.title || '송년회')} 장기자랑 결과`;
     app.innerHTML = `<div class="sw"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}">${rows}</div></div>
-      <div class="ctl"><button id="snd">${sound ? '소리 켬' : '소리 끔'}</button><button id="bk">◀</button><button id="nx">${reveal < 3 ? `${3 - reveal}위 공개` : '처음으로'}</button></div>`;
+      <div class="ctl"><button id="snd">${sound ? '소리 켬' : '소리 끔'}</button><button id="bk">◀</button><button id="nx">${reveal < N ? `${N - reveal}위 공개` : '처음으로'}</button></div>`;
+    $$('.pr .nm').forEach(fit);
     $('#nx').onclick = next;
     $('#bk').onclick = () => { if (!busy) { reveal = Math.max(0, reveal - 1); paint(); } };
     $('#snd').onclick = () => { sound = !sound; $('#snd').textContent = sound ? '소리 켬' : '소리 끔'; };
@@ -601,19 +606,19 @@ function viewScreen() {
 
   async function next() {
     if (busy) return;
-    if (reveal >= 3) { reveal = 0; paint(); return; }
-    const top = ranking(D.cfg.teams, D.votes).slice(0, 3), i = 2 - reveal;
-    if (!top[i]) { reveal++; return paint(); }
+    const N = places();
+    if (reveal >= N) { reveal = 0; paint(); return; }
+    const i = N - 1 - reveal;
     busy = true; spinRow = i; paint();
     const names = (D.cfg.teams || []).filter(Boolean), nm = $(`.pr[data-i="${i}"] .nm`);
-    const dur = i === 0 ? 5200 : i === 1 ? 3400 : 2600;
+    const dur = i === 0 ? 5200 : i === 1 ? 3400 : 2400;
     roll(dur / 1000);
     const t0 = performance.now();
     await new Promise(res => {
-      const tick = () => { const k = (performance.now() - t0) / dur; if (k >= 1) return res(); nm.textContent = names[randInt(names.length)]; setTimeout(tick, 45 + 260 * k * k); };
+      const tick = () => { const k = (performance.now() - t0) / dur; if (k >= 1) return res(); nm.textContent = names[randInt(names.length)]; fit(nm); setTimeout(tick, 45 + 260 * k * k); };
       tick();
     });
-    if (i === 0) { nm.textContent = '…'; await new Promise(r => setTimeout(r, 900)); }
+    if (i === 0) { nm.textContent = '…'; fit(nm); await new Promise(r => setTimeout(r, 900)); }
     busy = false; spinRow = -1; reveal++; fresh = i; paint();
     crash(i === 0);
     if (i === 0) confetti();
