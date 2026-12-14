@@ -392,7 +392,8 @@ function viewAdmin() {
         <div><span>상태</span><b id="vSt"></b></div><div><span>투표 / 배부</span><b id="vCnt"></b></div>
         <div><span>QR</span><b id="vQr"></b></div><div><span>종이</span><b id="vPp"></b></div></div>
       <div class="box"><div class="row">
-        <button class="abtn" id="vOpen">투표 시작</button><button class="abtn sec" id="vClose">투표 마감</button></div></div>
+        <button class="abtn" id="vOpen">투표 시작</button><button class="abtn sec" id="vClose">투표 마감</button>
+        <span style="flex:1"></span><span class="am" id="rMsg"></span><button class="abtn sec" id="vReset" style="color:var(--err);border-color:var(--err)">투표·추첨 초기화</button></div></div>
       <div class="box"><h3>종이 투표 입력</h3>
         <div class="pp"><input id="pNo" type="number" min="1" placeholder="번호">
         <select id="p1">${teamOpts()}</select><select id="p2">${teamOpts()}</select><select id="p3">${teamOpts()}</select>
@@ -401,6 +402,22 @@ function viewAdmin() {
         <table class="t"><thead><tr><th>번호</th><th>1위</th><th>2위</th><th>3위</th><th></th></tr></thead><tbody id="pList"></tbody></table></div>`;
     $('#vOpen').onclick = () => setDoc(cfgRef, { status: 'open' }, { merge: true });
     $('#vClose').onclick = () => setDoc(cfgRef, { status: 'closed' }, { merge: true });
+    $('#vReset').onclick = async () => {
+      const b = $('#vReset');
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1; b.textContent = '한 번 더 누르면 초기화'; b.style.background = 'var(--err)'; b.style.color = '#fff';
+        setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = '투표·추첨 초기화'; b.style.background = ''; b.style.color = 'var(--err)'; } }, 4000);
+        return;
+      }
+      b.disabled = true; b.textContent = '초기화 중…';
+      try {
+        const nv = D.votes.length, nd = D.draws.length;
+        const refs = [...D.votes.map(v => doc(db, 'votes', v.id)), ...D.draws.map(d => doc(db, 'draws', d.id))];
+        for (let i = 0; i < refs.length; i += 400) { const wb = writeBatch(db); refs.slice(i, i + 400).forEach(r => wb.delete(r)); await wb.commit(); }
+        await setDoc(cfgRef, { status: 'ready' }, { merge: true });
+        rendered = ''; paint(); msg('#rMsg', `초기화 완료 (투표 ${nv}건 · 추첨 ${nd}건 삭제)`, true);
+      } catch { b.disabled = false; b.textContent = '투표·추첨 초기화'; delete b.dataset.sure; b.style.background = ''; b.style.color = 'var(--err)'; msg('#rMsg', '초기화 실패'); }
+    };
     $('#pAdd').onclick = async () => {
       const no = +$('#pNo').value, r = [+$('#p1').value, +$('#p2').value, +$('#p3').value];
       const tk = D.tokens.find(x => x.no === no);
@@ -422,6 +439,7 @@ function viewAdmin() {
     $('#vQr').textContent = D.votes.filter(v => v.by !== 'paper').length;
     $('#vPp').textContent = D.votes.filter(v => v.by === 'paper').length;
     $('#vOpen').disabled = st === 'open'; $('#vClose').disabled = st !== 'open';
+    if (!$('#vReset').dataset.sure) $('#vReset').disabled = st === 'open';
     $('#vOpen').textContent = st === 'closed' ? '다시 열기' : '투표 시작';
     const tn = n => (D.cfg.teams || [])[n - 1] ?? n;
     const pp = D.votes.filter(v => v.by === 'paper').sort((a, b) => (b.at?.seconds || 9e12) - (a.at?.seconds || 9e12));
