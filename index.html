@@ -376,12 +376,29 @@ function viewAdmin() {
     }
     $('#tc').innerHTML = `<div class="box"><h3>카드</h3>
         <div class="row"><span id="cInfo"></span><span class="sp" style="flex:1"></span>
-        <button class="abtn" id="cPrint">인쇄 화면 열기</button></div></div>
+        <button class="abtn" id="cPrint">인쇄 화면 열기</button></div>
+        <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span style="font-weight:600">카드 추가</span>
+        <input id="cAddN" type="number" min="1" max="200" value="8" style="width:90px"><span>장</span>
+        <button class="abtn sec" id="cAdd">뒤 번호로 추가</button><span class="am" id="aMsg"></span></div></div>
       <div class="box"><h3>카드 사용 중지 (분실 등)</h3>
         <div class="row"><input id="cNo" type="number" min="1" placeholder="번호" style="width:110px">
         <button class="abtn sec" id="cDis">사용 중지</button><span class="am" id="dMsg"></span></div>
         <table class="t" style="margin-top:12px"><thead><tr><th>번호</th><th>상태</th><th></th></tr></thead><tbody id="cList"></tbody></table></div>`;
     $('#cPrint').onclick = () => window.open(location.pathname + '#print', '_blank');
+    $('#cAdd').onclick = async () => {
+      const n = +$('#cAddN').value;
+      if (!(n >= 1 && n <= 200)) return msg('#aMsg', '1~200 사이로 입력');
+      const max = D.tokens[D.tokens.length - 1].no, used = new Set(D.tokens.map(x => x.id)), b = writeBatch(db);
+      for (let no = max + 1; no <= max + n; no++) {
+        let c; do { c = genCode(); } while (used.has(c));
+        used.add(c);
+        b.set(doc(db, 'tokens', c), { no, disabled: false });
+      }
+      $('#cAdd').disabled = true;
+      try { await b.commit(); msg('#aMsg', `No. ${pad(max + 1)} ~ ${pad(max + n)} 추가 완료`, true); }
+      catch { msg('#aMsg', '추가 실패'); }
+      $('#cAdd').disabled = false;
+    };
     $('#cDis').onclick = async () => {
       const no = +$('#cNo').value, tk = D.tokens.find(x => x.no === no);
       if (!tk) return msg('#dMsg', '없는 번호예요');
