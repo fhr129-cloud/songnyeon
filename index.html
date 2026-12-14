@@ -50,6 +50,10 @@ select,input,textarea{font-family:inherit;color:inherit;background:#fff;border:1
 .fl>label{font-weight:600;padding-top:8px}
 .fl input,.fl select,.fl textarea{width:100%;font-size:15px;padding:8px 10px}
 .fl textarea{line-height:1.6;resize:vertical}
+.pzr{display:grid;grid-template-columns:24px 1fr 90px 40px;gap:8px;align-items:center;margin-bottom:8px}
+.pzr.tmr{grid-template-columns:24px 1fr 40px}
+.rn{color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
+.fl input[readonly]{background:#f4f5f6}
 .abtn{font-size:15px;font-weight:600;padding:9px 18px;border:0;border-radius:4px;background:var(--pri);color:#fff}
 .abtn.sec{background:#fff;color:var(--ink);border:1px solid #b9bdc2}
 .abtn:disabled{opacity:.4}
@@ -306,24 +310,27 @@ function viewAdmin() {
   /* --- 설정 --- */
   R.set = () => {
     const c = D.cfg, locked = D.votes.length > 0;
+    const tmRow = (n = '') => `<div class="pzr tmr"><span class="rn"></span><input class="tmn" placeholder="팀 이름" value="${esc(n)}"${locked ? ' readonly' : ''}>${locked ? '<span></span>' : '<button class="lnk tmd">삭제</button>'}</div>`;
+    const renum = () => ['#tm', '#pz'].forEach(id => $$(id + ' .rn').forEach((e, i) => e.textContent = i + 1));
+    const pzRow = (p = { name: '', count: 1 }) => `<div class="pzr"><span class="rn"></span><input class="pzn" placeholder="상품명" value="${esc(p.name)}"><select class="pzc">${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}"${p.count === i + 1 ? ' selected' : ''}>${i + 1}명</option>`).join('')}</select><button class="lnk pzd">삭제</button></div>`;
     $('#tc').innerHTML = `<div class="box"><div class="fl">
       <label>행사명</label><input id="sTitle" value="${esc(c.title || '2026 온정F&B 송년회')}">
-      <label>참가팀</label><textarea id="sTeams" rows="8" placeholder="한 줄에 한 팀 (공연 순서대로)"${locked ? ' readonly style="background:#f4f5f6"' : ''}>${esc((c.teams || []).join('\n'))}</textarea>
-      <label>상품</label><textarea id="sPrizes" rows="6" placeholder="상품명, 인원 (추첨할 순서대로)&#10;예) 문화상품권, 10">${esc((c.prizes || []).map(p => `${p.name}, ${p.count}`).join('\n'))}</textarea>
+      <label>참가팀</label><div><div id="tm">${(c.teams && c.teams.length ? c.teams : ['', '', '']).map(tmRow).join('')}</div>${locked ? '' : '<button class="abtn sec" id="tmAdd">+ 팀 추가</button>'}</div>
+      <label>상품</label><div><div id="pz">${(c.prizes && c.prizes.length ? c.prizes : [{ name: '', count: 1 }]).map(pzRow).join('')}</div><button class="abtn sec" id="pzAdd">+ 상품 추가</button></div>
       <label>추첨 대상</label><select id="sMode">
         <option value="all"${c.drawMode !== 'voted' ? ' selected' : ''}>나눠준 번호 전체</option>
         <option value="voted"${c.drawMode === 'voted' ? ' selected' : ''}>투표한 번호만</option></select>
       <label>나눠준 마지막 번호</label><input id="sLast" type="number" min="1" value="${c.lastNo || ''}" placeholder="비우면 전체">
     </div>
     <div class="row" style="margin-top:16px;padding-left:144px"><button class="abtn" id="sSave">저장</button><span class="am" id="sMsg"></span></div></div>`;
+    renum();
+    if ($('#tmAdd')) $('#tmAdd').onclick = () => { $('#tm').insertAdjacentHTML('beforeend', tmRow()); renum(); };
+    $('#tm').onclick = e => { if (e.target.classList.contains('tmd')) { e.target.closest('.pzr').remove(); renum(); } };
+    $('#pzAdd').onclick = () => { $('#pz').insertAdjacentHTML('beforeend', pzRow()); renum(); };
+    $('#pz').onclick = e => { if (e.target.classList.contains('pzd')) { e.target.closest('.pzr').remove(); renum(); } };
     $('#sSave').onclick = async () => {
-      const teams = $('#sTeams').value.split('\n').map(s => s.trim()).filter(Boolean);
-      const prizes = [];
-      for (const line of $('#sPrizes').value.split('\n').map(s => s.trim()).filter(Boolean)) {
-        const m = line.match(/^(.*?)[,\s]+(\d+)\s*(명)?$/);
-        if (!m) return msg('#sMsg', `상품 형식 확인: "${line}"`);
-        prizes.push({ name: m[1].trim(), count: +m[2] });
-      }
+      const teams = $$('#tm .tmn').map(i => i.value.trim()).filter(Boolean);
+      const prizes = $$('#pz .pzr').map(r => ({ name: r.querySelector('.pzn').value.trim(), count: +r.querySelector('.pzc').value })).filter(p => p.name);
       if (teams.length < 3) return msg('#sMsg', '참가팀은 3팀 이상이어야 해요');
       const data = { title: $('#sTitle').value.trim(), teams, prizes, drawMode: $('#sMode').value, lastNo: +$('#sLast').value || 0 };
       if (!D.cfg.status) data.status = 'ready';
