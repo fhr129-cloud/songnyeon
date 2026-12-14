@@ -354,14 +354,14 @@ function viewAdmin() {
   };
 
   /* --- 카드 --- */
+  const noOpts = sel => Array.from({ length: 500 }, (_, i) => `<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>${pad(i + 1)}</option>`).join('');
   R.card = () => {
     if (!D.tokens.length) {
       $('#tc').innerHTML = `<div class="box"><h3>카드 만들기</h3>
-        <div class="row"><input id="cN" type="number" min="1" max="500" value="160" style="width:110px"><span>장</span>
+        <div class="row"><span>마지막 번호</span><select id="cN">${noOpts(168)}</select>
         <button class="abtn" id="cGen">만들기</button><span class="am" id="cMsg"></span></div></div>`;
       $('#cGen').onclick = async () => {
         const n = +$('#cN').value;
-        if (!(n >= 1 && n <= 500)) return msg('#cMsg', '1~500 사이로 입력');
         $('#cGen').disabled = true;
         const used = new Set(), b = writeBatch(db);
         for (let no = 1; no <= n; no++) {
@@ -377,27 +377,40 @@ function viewAdmin() {
     $('#tc').innerHTML = `<div class="box"><h3>카드</h3>
         <div class="row"><span id="cInfo"></span><span class="sp" style="flex:1"></span>
         <button class="abtn" id="cPrint">인쇄 화면 열기</button></div>
-        <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span style="font-weight:600">카드 추가</span>
-        <input id="cAddN" type="number" min="1" max="200" value="8" style="width:90px"><span>장</span>
-        <button class="abtn sec" id="cAdd">뒤 번호로 추가</button><span class="am" id="aMsg"></span></div></div>
+        <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span style="font-weight:600">마지막 번호</span>
+        <select id="cLast">${noOpts(D.tokens[D.tokens.length - 1].no)}</select>
+        <button class="abtn sec" id="cAdd">적용</button><span class="am" id="aMsg"></span></div></div>
       <div class="box"><h3>카드 사용 중지 (분실 등)</h3>
         <div class="row"><input id="cNo" type="number" min="1" placeholder="번호" style="width:110px">
         <button class="abtn sec" id="cDis">사용 중지</button><span class="am" id="dMsg"></span></div>
         <table class="t" style="margin-top:12px"><thead><tr><th>번호</th><th>상태</th><th></th></tr></thead><tbody id="cList"></tbody></table></div>`;
     $('#cPrint').onclick = () => window.open(location.pathname + '#print', '_blank');
+    $('#cLast').onchange = () => { const b = $('#cAdd'); delete b.dataset.sure; b.textContent = '적용'; };
     $('#cAdd').onclick = async () => {
-      const n = +$('#cAddN').value;
-      if (!(n >= 1 && n <= 200)) return msg('#aMsg', '1~200 사이로 입력');
-      const max = D.tokens[D.tokens.length - 1].no, used = new Set(D.tokens.map(x => x.id)), b = writeBatch(db);
-      for (let no = max + 1; no <= max + n; no++) {
-        let c; do { c = genCode(); } while (used.has(c));
-        used.add(c);
-        b.set(doc(db, 'tokens', c), { no, disabled: false });
+      const b = $('#cAdd'), last = +$('#cLast').value, max = D.tokens[D.tokens.length - 1].no;
+      if (last === max) return msg('#aMsg', '지금과 같은 번호예요');
+      if (last > max) {
+        const used = new Set(D.tokens.map(x => x.id)), wb = writeBatch(db);
+        for (let no = max + 1; no <= last; no++) {
+          let c; do { c = genCode(); } while (used.has(c));
+          used.add(c);
+          wb.set(doc(db, 'tokens', c), { no, disabled: false });
+        }
+        b.disabled = true;
+        try { await wb.commit(); msg('#aMsg', `No. ${pad(max + 1)} ~ ${pad(last)} 추가 완료`, true); }
+        catch { msg('#aMsg', '적용 실패'); }
+        b.disabled = false;
+        return;
       }
-      $('#cAdd').disabled = true;
-      try { await b.commit(); msg('#aMsg', `No. ${pad(max + 1)} ~ ${pad(max + n)} 추가 완료`, true); }
-      catch { msg('#aMsg', '추가 실패'); }
-      $('#cAdd').disabled = false;
+      const cut = D.tokens.filter(x => x.no > last);
+      if (cut.some(x => D.votes.some(v => v.id === x.id))) return msg('#aMsg', `${pad(last + 1)}번 이후에 투표한 카드가 있어 줄일 수 없어요`);
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `한 번 더 누르면 ${cut.length}장 삭제`; return; }
+      delete b.dataset.sure; b.textContent = '적용'; b.disabled = true;
+      try {
+        for (let i = 0; i < cut.length; i += 400) { const wb = writeBatch(db); cut.slice(i, i + 400).forEach(x => wb.delete(doc(db, 'tokens', x.id))); await wb.commit(); }
+        msg('#aMsg', `No. ${pad(last + 1)} ~ ${pad(max)} 삭제 완료`, true);
+      } catch { msg('#aMsg', '적용 실패'); }
+      b.disabled = false;
     };
     $('#cDis').onclick = async () => {
       const no = +$('#cNo').value, tk = D.tokens.find(x => x.no === no);
