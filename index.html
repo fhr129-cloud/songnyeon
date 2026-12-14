@@ -111,11 +111,25 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .tkr svg{width:25mm;height:25mm;display:block;margin:0 auto}
 .tkc{font-size:8.5pt;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1.5pt;margin-top:1mm}
 .tkf{font-size:8.5pt;color:#444;text-align:right}
+/* 폼텍 LS-3106 (24칸, 3×8) */
+.sheet.lbl{padding:12.9mm 7.2mm;grid-template-columns:repeat(3,63.5mm);grid-template-rows:repeat(8,33.9mm);column-gap:2.5mm}
+.lb{padding:2.2mm 2.4mm;display:grid;grid-template-columns:1fr 23mm;gap:1.5mm;align-items:center;overflow:hidden;outline:.2mm dashed #c9c9c9;outline-offset:-.1mm}
+.lbl-l{height:100%;display:flex;flex-direction:column;justify-content:space-between;text-align:center}
+.lbh{font-size:6.5pt;font-weight:700;color:#444;line-height:1.2}
+.lbk{font-size:6.5pt;color:#555;font-weight:600}
+.lbn{font-size:28pt;font-weight:800;line-height:1;letter-spacing:.3pt}
+.lbf{font-size:5.8pt;color:#444}
+.lbr svg{width:23mm;height:23mm;display:block}
+.lbc{font-size:6.8pt;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1pt;text-align:center;margin-top:.5mm}
+.ptool select,.ptool input{font-size:14px;padding:6px 8px}
+.ptool label{font-size:14px;color:var(--sub)}
+.ptool>*{white-space:nowrap}
 @media print{
   @page{size:A4;margin:0}
   .prt{background:#fff}
   .ptool{display:none}
   .sheet{margin:0;page-break-after:always}
+  .lb{outline:none}
 }
 </style>
 </head>
@@ -567,18 +581,37 @@ async function viewPrint() {
   const title = (cs.data() || {}).title || '송년회';
   const list = ts.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.no - b.no);
   const base = location.origin + location.pathname;
-  const card = t => {
-    const q = qrcode(0, 'M'); q.addData(`${base}?t=${t.id}`); q.make();
-    return `<div class="tk"><div class="tkh">${esc(title)}</div>
-      <div class="tkb"><div class="tkl"><div class="tkn-l">행운번호</div><div class="tkn">${pad(t.no)}</div></div>
-      <div class="tkr">${q.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}<div class="tkc">${t.id}</div></div></div>
-      <div class="tkf">QR을 찍어 장기자랑 투표하기</div></div>`;
+  const qr = t => { const q = qrcode(0, 'M'); q.addData(`${base}?t=${t.id}`); q.make(); return q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); };
+  const LAY = {
+    ls3106: { name: '폼텍 LS-3106 (24칸 스티커)', per: 24, cls: 'sheet lbl', top: 12.9, left: 7.2,
+      card: t => `<div class="lb"><div class="lbl-l"><div class="lbh">${esc(title)}</div>
+        <div><div class="lbk">행운번호</div><div class="lbn">${pad(t.no)}</div></div><div class="lbf">QR 찍고 장기자랑 투표</div></div>
+        <div class="lbr">${qr(t)}<div class="lbc">${t.id}</div></div></div>` },
+    a4: { name: 'A4 일반용지 (10칸, 잘라서 사용)', per: 10, cls: 'sheet', top: 10, left: 15,
+      card: t => `<div class="tk"><div class="tkh">${esc(title)}</div>
+        <div class="tkb"><div class="tkl"><div class="tkn-l">행운번호</div><div class="tkn">${pad(t.no)}</div></div>
+        <div class="tkr">${qr(t)}<div class="tkc">${t.id}</div></div></div>
+        <div class="tkf">QR을 찍어 장기자랑 투표하기</div></div>` }
   };
-  const pages = [];
-  for (let i = 0; i < list.length; i += 10) pages.push(`<div class="sheet">${list.slice(i, i + 10).map(card).join('')}</div>`);
-  app.innerHTML = `<div class="ptool"><b>카드 ${list.length}장 · A4 ${pages.length}쪽</b>
-    <span style="color:var(--sub);font-size:14px">인쇄 설정: 용지 A4 · 배율 100% · 여백 없음</span><span style="flex:1"></span>
-    <button class="abtn" onclick="window.print()">인쇄</button></div>${pages.join('')}`;
+  const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  let lay = LAY[ls('prtLay')] ? ls('prtLay') : 'ls3106';
+  let dx = +ls('prtDx') || 0, dy = +ls('prtDy') || 0;
+  const render = () => {
+    const L = LAY[lay], pages = [];
+    const pd = `padding-top:${L.top + (lay === 'ls3106' ? dy : 0)}mm;padding-left:${L.left + (lay === 'ls3106' ? dx : 0)}mm`;
+    for (let i = 0; i < list.length; i += L.per) pages.push(`<div class="${L.cls}" style="${pd}">${list.slice(i, i + L.per).map(L.card).join('')}</div>`);
+    app.innerHTML = `<div class="ptool"><select id="lay">${Object.entries(LAY).map(([k, v]) => `<option value="${k}"${k === lay ? ' selected' : ''}>${v.name}</option>`).join('')}</select>
+      ${lay === 'ls3106' ? `<label>가로 보정</label><input id="dx" type="number" step="0.5" value="${dx}" style="width:70px"><label>세로 보정</label><input id="dy" type="number" step="0.5" value="${dy}" style="width:70px"><label>mm</label>` : ''}
+      <b style="margin-left:8px">${list.length}장 · ${pages.length}쪽</b><span style="flex:1"></span>
+      <span style="color:var(--sub);font-size:14px">A4 · 배율 100% · 여백 없음</span>
+      <button class="abtn" onclick="window.print()">인쇄</button></div>${pages.join('')}`;
+    $('#lay').onchange = e => { lay = e.target.value; ls('prtLay', lay); render(); };
+    if ($('#dx')) {
+      $('#dx').onchange = e => { dx = +e.target.value || 0; ls('prtDx', dx); render(); };
+      $('#dy').onchange = e => { dy = +e.target.value || 0; ls('prtDy', dy); render(); };
+    }
+  };
+  render();
 }
 /* ================= 라우터 ================= */
 const view = location.hash.replace('#', '');
