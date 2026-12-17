@@ -99,23 +99,24 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 /* 행운권 추첨 스크린 */
 .dtop{position:fixed;top:18px;left:0;right:0;display:flex;justify-content:center}
 .dtop select{background:#2a2d31;color:#fff;border:1px solid #444;border-radius:4px;font-size:1.4vw;padding:.5vw 1vw}
-.dz-p{font-size:4.4vw;font-weight:800;color:#ffd27a;line-height:1.15}
-.dz-h{display:flex;align-items:center;justify-content:center;gap:3vw}
-.dz-h>div{text-align:left}
-.dz-img{height:28vh;max-width:36vw;object-fit:contain;border-radius:10px;background:#fff}
-.dno.sm{font-size:14vw}
+.dsw{padding-top:8vh;justify-content:flex-start}
+.dsw>.din{margin:auto 0;display:flex;flex-direction:column;align-items:center}
+.dz-p{font-size:3.6vw;font-weight:800;color:#ffd27a;line-height:1.15}
+.dz-img{display:block;margin:2.2vh auto .4vh;width:auto;height:auto;max-height:25vh;max-width:44vw;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09)}
+.dz-img.sm{max-height:15vh}
+.dno.sm{font-size:11vw;margin:1.2vh 0 1vh}
 .dz-c{font-size:1.9vw;color:#9aa0a6;margin-top:.8vh;font-variant-numeric:tabular-nums}
 .dno{font-size:20vw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:2vh 0 1vh}
 .dno.idle{color:#3a3e43}.dno.hit{color:#e0a458}
-.dslots{display:grid;gap:1vw;margin:3vh 0 2vh;justify-content:center}
+.dslots{display:grid;gap:.8vw;margin:2.2vh 0 1.8vh;justify-content:center}
 .dslots div{background:#24272b;border:1px solid #3a3e43;border-radius:6px;font-weight:800;font-variant-numeric:tabular-nums;padding:.6vw 1.2vw;color:#d0d3d8}
 .dslots div.hit{color:#e0a458;border-color:#e0a458;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .dbtns{display:flex;gap:1vw;justify-content:center}
 .dbtn{font-size:2vw;font-weight:700;padding:1.1vw 3.6vw;border:0;border-radius:6px;background:var(--pri);color:#fff}
 .dbtn.sec{background:#2a2d31;border:1px solid #555}
 .dbtn:disabled{opacity:.35}
-.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:.7vw;width:min(84vw,1200px);margin-top:4vh}
-.wc{width:7.2vw;background:#24272b;border:1px solid #3a3e43;border-radius:4px;padding:.6vw 0 .4vw;font-size:2vw;font-weight:700;font-variant-numeric:tabular-nums}
+.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:.6vw;width:min(84vw,1200px);margin-top:2.6vh}
+.wc{width:6.2vw;background:#24272b;border:1px solid #3a3e43;border-radius:4px;padding:.45vw 0 .3vw;font-size:1.7vw;font-weight:700;font-variant-numeric:tabular-nums}
 .wc button{display:block;margin:.2vw auto 0;background:none;border:0;color:#7d838a;font-size:.9vw}
 .wc.ab{opacity:.35;text-decoration:line-through}
 .ctl{position:fixed;right:18px;bottom:16px;display:flex;gap:8px}
@@ -607,7 +608,7 @@ function viewAdmin() {
 
 /* ================= 효과음 · 꽃가루 (결과·추첨 공용) ================= */
 const FX = (() => {
-  const FX = { sound: true };
+  const FX = { sound: false };
   /* 효과음 (드럼롤 · 심벌 · 팡파레) */
   let actx, nbuf;
   const ac = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch { return null; } };
@@ -678,11 +679,10 @@ function viewScreen() {
     }).join('');
     const ttl = spinRow === 0 ? '대망의 1위는…' : `${esc(c.title || '송년회')} 장기자랑 결과`;
     app.innerHTML = `<div class="sw"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}">${rows}</div></div>
-      <div class="ctl"><button id="snd">${FX.sound ? '소리 켬' : '소리 끔'}</button><button id="bk">◀</button><button id="nx">${reveal < N ? `${N - reveal}위 공개` : '처음으로'}</button></div>`;
+      <div class="ctl"><button id="bk">◀</button><button id="nx">${reveal < N ? `${N - reveal}위 공개` : '처음으로'}</button></div>`;
     $$('.pr .nm').forEach(fit);
     $('#nx').onclick = next;
     $('#bk').onclick = () => { if (!busy) { reveal = Math.max(0, reveal - 1); paint(); } };
-    $('#snd').onclick = () => { FX.sound = !FX.sound; $('#snd').textContent = FX.sound ? '소리 켬' : '소리 끔'; };
     if (fresh >= 0) {
       const sc = $(`.pr[data-i="${fresh}"] .sc`), to = +sc.dataset.s, t0 = performance.now();
       const up = now => { const k = Math.min(1, (now - t0) / 900); sc.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + '점'; if (k < 1) requestAnimationFrame(up); };
@@ -747,18 +747,16 @@ function viewDraw() {
       ? `<div class="dslots" id="slots" style="grid-template-columns:repeat(${slotCols(shown.length)},auto);font-size:${slotFont(shown.length)}vw">${shown.map(n => `<div class="hit">${pad(n)}</div>`).join('')}</div>`
       : `<div class="dno${img ? ' sm' : ''}${shown == null ? ' idle' : hit ? ' hit' : ''}" id="big">${shown == null ? '000' : pad(shown)}</div>`;
     app.innerHTML = `<div class="dtop"><select id="ps">${prizes.map((x, i) => `<option value="${i}"${i === pi ? ' selected' : ''}>${i + 1}. ${esc(x.name)} (${got(i)}/${x.count})</option>`).join('')}</select></div>
-      <div class="sw">
-        ${img ? `<div class="dz-h"><img class="dz-img" src="${img}" alt=""><div>` : ''}
+      <div class="sw dsw"><div class="din">
         <div class="dz-p">${esc(p.name)}</div>
         <div class="dz-c">${p.count}명 중 ${g}명 당첨</div>
-        ${img ? '</div></div>' : ''}
+        ${img ? `<img class="dz-img${Array.isArray(shown) || ws.length > 10 ? ' sm' : ''}" src="${img}" alt="">` : ''}
         <div id="stage">${big}</div>
         <div class="dbtns">${btns}</div>
         <div class="wg">${ws.map(d => `<div class="wc${d.absent ? ' ab' : ''}">${pad(d.no)}<button data-ab="${d.id}">${d.absent ? '취소' : '불참'}</button></div>`).join('')}</div>
-      </div>
-      <div class="ctl"><span style="color:#6b7076;font-size:14px;align-self:center">남은 번호 ${el.length}</span><button id="snd">${FX.sound ? '소리 켬' : '소리 끔'}</button></div>`;
+      </div></div>
+      <div class="ctl"><span style="color:#6b7076;font-size:14px;align-self:center">남은 번호 ${el.length}</span></div>`;
     $('#ps').onchange = e => { pi = +e.target.value; shown = null; hit = false; paint(); };
-    $('#snd').onclick = () => { FX.sound = !FX.sound; $('#snd').textContent = FX.sound ? '소리 켬' : '소리 끔'; };
     if ($('#go')) $('#go').onclick = () => draw(1);
     if ($('#goAll')) $('#goAll').onclick = () => draw(Math.min(left(pi), eligible().length));
     if ($('#nextP')) $('#nextP').onclick = () => { pi = nextI; shown = null; hit = false; paint(); };
@@ -781,6 +779,7 @@ function viewDraw() {
     const dur = finale ? 5000 : k === 1 ? 3000 : 2400;
     FX.roll((dur + (k > 1 ? 150 * (k - 1) : 0)) / 1000);
     const stage = $('#stage');
+    if (k > 1 && $('.dz-img')) $('.dz-img').classList.add('sm');
     if (k === 1) {
       stage.innerHTML = `<div class="dno${p.id && G[p.id] ? ' sm' : ''}" id="big">000</div>`;
       const bigEl = $('#big'), t0 = performance.now();
