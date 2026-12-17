@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>송년회 투표·추첨</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 :root{--ink:#1f2328;--sub:#6b7076;--line:#d9dce0;--bg:#f4f5f6;--pri:#b4462f;--ok:#2f7a4a;--err:#b42318}
 *{box-sizing:border-box}
@@ -89,12 +88,18 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .pr .pz img{max-height:2.6em;max-width:4.2em;width:auto;height:auto;border-radius:.35em;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
 .pr .pz span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .pool{width:min(90vw,1500px);margin-top:2.6vh}
+.sw.tight{padding-top:2.5vh;padding-bottom:2.5vh}
+.sw.tight .s-title{font-size:2.6vw}
+.sw.tight .pod{margin-top:2vh}
+.sw.tight .pool{margin-top:2vh}
+.sw.tight .pool-t{margin-bottom:1.2vh}
+.sw.tight .pc{padding:.8vh .8vw 1vh;gap:.6vh}
 .pool-t{font-size:1.9vw;color:#ffd27a;font-weight:700;margin-bottom:1.6vh}
-.pool-g{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2vw}
+.pool-g{display:flex;flex-wrap:wrap;justify-content:center;gap:1.4vh 1.2vw;margin:0 auto}
 .pc{width:13vw;background:#24272b;border:1px solid #3a3e43;border-radius:10px;padding:1.2vh .8vw 1.4vh;color:#fff;display:flex;flex-direction:column;align-items:center;gap:1vh;font-family:inherit;cursor:pointer}
 .pc:hover{border-color:#e0a458;background:#2c2f34}
-.pc i{height:13vh;width:100%;display:flex;align-items:center;justify-content:center}
-.pc img{max-height:13vh;max-width:100%;width:auto;height:auto;border-radius:6px}
+.pc i{height:var(--ih,13vh);width:100%;display:flex;align-items:center;justify-content:center}
+.pc img{max-height:var(--ih,13vh);max-width:100%;width:auto;height:auto;border-radius:6px}
 .pc span{font-size:1.25vw;font-weight:700;line-height:1.25;text-align:center}
 .pr.pick{background:rgba(224,164,88,.10)}
 .pr .r{font-weight:800;color:#e0a458;text-align:left}
@@ -122,14 +127,14 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .dz-c{font-size:1.9vw;color:#9aa0a6;margin-top:.8vh;font-variant-numeric:tabular-nums}
 .dno{font-size:20vw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:2vh 0 1vh}
 .dno.idle{color:#3a3e43}.dno.hit{color:#e0a458}
-.dslots{display:grid;gap:.8vw;margin:2.2vh 0 1.8vh;justify-content:center}
-.dslots div{background:#24272b;border:1px solid #3a3e43;border-radius:6px;font-weight:800;font-variant-numeric:tabular-nums;padding:.6vw 1.2vw;color:#d0d3d8}
+.dslots{display:flex;flex-wrap:wrap;justify-content:center;gap:.8vw;margin:2.2vh auto 1.8vh}
+.dslots div{width:2.7em;text-align:center;background:#24272b;border:1px solid #3a3e43;border-radius:6px;font-weight:800;font-variant-numeric:tabular-nums;padding:.12em 0;color:#d0d3d8}
 .dslots div.hit{color:#e0a458;border-color:#e0a458;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .dbtns{display:flex;gap:1vw;justify-content:center}
 .dbtn{font-size:2vw;font-weight:700;padding:1.1vw 3.6vw;border:0;border-radius:6px;background:var(--pri);color:#fff}
 .dbtn.sec{background:#2a2d31;border:1px solid #555}
 .dbtn:disabled{opacity:.35}
-.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:.6vw;width:min(84vw,1200px);margin-top:2.6vh}
+.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:.6vw;margin:2.6vh auto 0}
 .wc{width:6.2vw;background:#24272b;border:1px solid #3a3e43;border-radius:4px;padding:.45vw 0 .3vw;font-size:1.7vw;font-weight:700;font-variant-numeric:tabular-nums}
 .wc button{display:block;margin:.2vw auto 0;background:none;border:0;color:#7d838a;font-size:.9vw}
 .wc.ab{opacity:.35;text-decoration:line-through}
@@ -205,6 +210,7 @@ const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0 O 1 I 제외
 const genCode = (len = 6) => [...crypto.getRandomValues(new Uint32Array(len))].map(x => ALPHA[x % 32]).join('');
 const randInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const STATUS = { ready: '시작 전', open: '진행 중', closed: '마감' };
+const balance = (n, max) => n <= max ? Math.max(n, 1) : Math.ceil(n / Math.ceil(n / max));   // 7개·최대5 → 4+3
 
 /* 공통: 순위 계산 (1위 3점 · 2위 2점 · 3위 1점, 동점이면 1위표 → 2위표 많은 순) */
 function ranking(teams, votes) {
@@ -582,7 +588,7 @@ function viewAdmin() {
         const refs = D.votes.map(v => doc(db, 'votes', v.id));
         for (let i = 0; i < refs.length; i += 400) { const wb = writeBatch(db); refs.slice(i, i + 400).forEach(r => wb.delete(r)); await wb.commit(); }
         await setDoc(cfgRef, { status: 'ready' }, { merge: true });
-        await deleteDoc(doc(db, 'gifts', '_picks'));
+        try { await deleteDoc(doc(db, 'gifts', '_picks')); } catch {}
         rendered = ''; paint(); msg('#rMsg', `초기화 완료 (투표 ${nv}건 삭제)`, true);
       } catch { b.disabled = false; b.textContent = '투표 초기화'; delete b.dataset.sure; b.style.background = ''; b.style.color = 'var(--err)'; msg('#rMsg', '초기화 실패'); }
     };
@@ -704,13 +710,14 @@ function viewScreen() {
   let reveal = 0, busy = false, spinRow = -1, fresh = -1, inited = false;
   const D = liveData(() => { if (!busy) paint(); }, false);
   const G = {}; let PK = {}, gotG = false;
-  onSnapshot(collection(db, 'gifts'), s => { for (const k in G) delete G[k]; PK = {}; s.docs.forEach(d => { if (d.id === '_picks') PK = d.data().picks || {}; else G[d.id] = d.data().img; }); gotG = true; if (!busy) paint(); });
+  onSnapshot(collection(db, 'gifts'), s => { for (const k in G) delete G[k]; PK = {}; s.docs.forEach(d => { if (d.id === '_picks') PK = d.data().picks || {}; else G[d.id] = d.data().img; }); gotG = true; if (!busy) paint(); }, () => { gotG = true; if (!busy) paint(); });
   const places = () => Math.max(1, Math.min(D.cfg.places || 3, (D.cfg.teams || []).length || 1));
   const pool = () => (D.cfg.awardPool || []).filter(p => p && p.name);
   const left = () => { const used = Object.values(PK); return pool().filter(p => !used.includes(p.id)); };
   const pzCell = i => { const p = pool().find(q => q.id === PK[i + 1]); if (!p) return '<span></span>'; return `<span class="pz"><i>${G[p.id] ? `<img src="${G[p.id]}" alt="">` : ''}</i><span>${esc(p.name)}</span></span>`; };
   const fit = el => { el.style.fontSize = ''; const w = el.clientWidth; if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * .97) + 'px'; };
   const picking = () => !busy && reveal > 0 && !PK[reveal] && left().length > 0;
+  const poolStyle = n => { const cols = balance(n, 5), rows = Math.ceil(n / cols); return `width:calc(${cols} * 13vw + ${cols - 1} * 1.2vw);--ih:${rows > 1 ? 9 : 13}vh`; };
 
   function paint() {
     if ((D.ready & 7) !== 7 || !gotG) return;
@@ -724,9 +731,10 @@ function viewScreen() {
     }
     const N = places(), top = ranking(c.teams, D.votes).slice(0, N), hasPool = pool().length > 0;
     if (!inited) { inited = true; while (reveal < N && PK[reveal + 1]) reveal++; }   // 새로고침해도 고른 데까지 이어서
-    const budget = hasPool ? 42 : 68;
-    const rowStyle = `font-size:min(3.4vw,${(budget / N * .42).toFixed(2)}vh);padding:${Math.min(2.2, (hasPool ? 8 : 12) / N).toFixed(2)}vh 2vw`;
-    const pk = picking();
+    const pk = picking(), roomy = !hasPool || (reveal >= N && !pk);   // 다 고르면 최종 순위표를 크게
+    const poolRows = pk ? Math.ceil(left().length / balance(left().length, 5)) : 1;
+    const budget = roomy ? 68 : poolRows > 1 ? 30 : 42;
+    const rowStyle = `font-size:min(3.4vw,${(budget / N * .42).toFixed(2)}vh);padding:${Math.min(2.2, (roomy ? 12 : 8) / N).toFixed(2)}vh 2vw`;
     const rows = top.map((x, i) => {
       const shown = i < reveal, spin = spinRow === i;
       const cls = ['pr', shown ? '' : 'hid', spin ? 'spin' : '', fresh === i ? 'pop' : '', shown && i === 0 ? 'win' : '', pk && i === reveal - 1 ? 'pick' : ''].filter(Boolean).join(' ');
@@ -735,10 +743,10 @@ function viewScreen() {
     }).join('');
     const cur = top[reveal - 1];
     const poolHtml = pk ? `<div class="pool"><div class="pool-t">${cur.rank}위 ${esc(cur.name)} · 상품을 골라 주세요</div>
-      <div class="pool-g">${left().map(p => `<button class="pc" data-pid="${esc(p.id)}"><i>${G[p.id] ? `<img src="${G[p.id]}" alt="">` : ''}</i><span>${esc(p.name)}</span></button>`).join('')}</div></div>` : '';
+      <div class="pool-g" style="${poolStyle(left().length)}">${left().map(p => `<button class="pc" data-pid="${esc(p.id)}"><i>${G[p.id] ? `<img src="${G[p.id]}" alt="">` : ''}</i><span>${esc(p.name)}</span></button>`).join('')}</div></div>` : '';
     const ttl = spinRow === 0 ? '대망의 1위는…' : `${esc(c.title || '송년회')} 장기자랑 결과`;
     const nxLabel = reveal < N ? `${top[reveal].rank}위 공개` : '처음으로';
-    app.innerHTML = `<div class="sw"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}" style="--pzw:${hasPool ? '27vw' : '0px'}">${rows}</div>${poolHtml}</div>
+    app.innerHTML = `<div class="sw${pk && poolRows > 1 ? ' tight' : ''}"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}" style="--pzw:${hasPool ? '27vw' : '0px'}">${rows}</div>${poolHtml}</div>
       <div class="ctl"><button id="bk">◀</button>${pk ? '' : `<button id="nx">${nxLabel}</button>`}</div>`;
     $$('.pr .nm').forEach(fit);
     if ($('#nx')) $('#nx').onclick = next;
@@ -797,7 +805,7 @@ function viewDraw() {
   const got = i => winners(i).filter(d => !d.absent).length;
   const left = i => Math.max(0, (D.cfg.prizes[i]?.count || 0) - got(i));
   const isLast = i => i === (D.cfg.prizes || []).length - 1;
-  const slotCols = k => Math.min(k, 10);
+  const slotsStyle = k => { const cols = balance(k, 10), f = slotFont(k); return `font-size:${f}vw;width:calc(${cols} * ${(2.7 * f).toFixed(2)}vw + ${cols - 1} * .8vw)`; };
   const slotFont = k => k <= 3 ? 9 : k <= 6 ? 6 : 3;
 
   function paint() {
@@ -813,7 +821,7 @@ function viewDraw() {
     else btns = nextI >= 0 ? `<button class="dbtn" id="nextP">다음 선물 ▶</button>` : `<button class="dbtn" disabled>추첨 완료</button>`;
     const img = p.id && G[p.id];
     const big = Array.isArray(shown)
-      ? `<div class="dslots" id="slots" style="grid-template-columns:repeat(${slotCols(shown.length)},auto);font-size:${slotFont(shown.length)}vw">${shown.map(n => `<div class="hit">${pad(n)}</div>`).join('')}</div>`
+      ? `<div class="dslots" id="slots" style="${slotsStyle(shown.length)}">${shown.map(n => `<div class="hit">${pad(n)}</div>`).join('')}</div>`
       : `<div class="dno${img ? ' sm' : ''}${shown == null ? ' idle' : hit ? ' hit' : ''}" id="big">${shown == null ? '000' : pad(shown)}</div>`;
     app.innerHTML = `<div class="dtop"><select id="ps">${prizes.map((x, i) => `<option value="${i}"${i === pi ? ' selected' : ''}>${i + 1}. ${esc(x.name)} (${got(i)}/${x.count})</option>`).join('')}</select></div>
       <div class="sw dsw"><div class="din">
@@ -822,7 +830,7 @@ function viewDraw() {
         ${img ? `<img class="dz-img${Array.isArray(shown) || ws.length > 10 ? ' sm' : ''}" src="${img}" alt="">` : ''}
         <div id="stage">${big}</div>
         <div class="dbtns">${btns}</div>
-        <div class="wg">${ws.map(d => `<div class="wc${d.absent ? ' ab' : ''}">${pad(d.no)}<button data-ab="${d.id}">${d.absent ? '취소' : '불참'}</button></div>`).join('')}</div>
+        <div class="wg" style="width:calc(${balance(ws.length, 10)} * 6.2vw + ${balance(ws.length, 10) - 1} * .6vw)">${ws.map(d => `<div class="wc${d.absent ? ' ab' : ''}">${pad(d.no)}<button data-ab="${d.id}">${d.absent ? '취소' : '불참'}</button></div>`).join('')}</div>
       </div></div>
       <div class="ctl"><span style="color:#6b7076;font-size:14px;align-self:center">남은 번호 ${el.length}</span></div>`;
     $('#ps').onchange = e => { pi = +e.target.value; shown = null; hit = false; paint(); };
@@ -856,7 +864,7 @@ function viewDraw() {
       if (finale) { bigEl.textContent = '???'; await new Promise(r => setTimeout(r, 900)); }
       shown = picks[0];
     } else {
-      stage.innerHTML = `<div class="dslots" style="grid-template-columns:repeat(${slotCols(k)},auto);font-size:${slotFont(k)}vw">${picks.map(() => '<div>000</div>').join('')}</div>`;
+      stage.innerHTML = `<div class="dslots" style="${slotsStyle(k)}">${picks.map(() => '<div>000</div>').join('')}</div>`;
       const cells = $$('#stage .dslots div'), t0 = performance.now(), stopAt = cells.map((_, j) => dur + j * 150);
       await new Promise(res => {
         const tick = () => {
@@ -882,6 +890,7 @@ function viewDraw() {
 async function viewPrint() {
   document.body.className = 'prt';
   app.innerHTML = `<div class="ptool">불러오는 중…</div>`;
+  if (!window.qrcode) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
   const [cs, ts] = await Promise.all([getDoc(cfgRef), getDocs(collection(db, 'tokens'))]);
   const title = (cs.data() || {}).title || '송년회';
   const list = ts.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.no - b.no);
