@@ -493,7 +493,7 @@ function viewAdmin() {
         <th class="n">1위표</th><th class="n">2위표</th><th class="n">3위표</th><th class="n">점수</th></tr></thead><tbody id="rList"></tbody></table></div>`;
   };
   L.res = () => {
-    $('#rList').innerHTML = ranking(D.cfg.teams, D.votes).map(x => `<tr><td>${x.rank}</td><td>${x.no}. ${esc(x.name)}</td>
+    $('#rList').innerHTML = ranking(D.cfg.teams, D.votes).map(x => `<tr><td>${x.rank}</td><td>${esc(x.name)}</td>
       <td class="n">${x.c1}</td><td class="n">${x.c2}</td><td class="n">${x.c3}</td><td class="n"><b>${x.score}</b></td></tr>`).join('')
       || `<tr><td colspan="6" style="color:var(--sub)">팀이 없어요</td></tr>`;
   };
