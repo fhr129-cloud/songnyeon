@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>송년회 투표·추첨</title>
+<title>송년회 투표</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
 :root{--ink:#1f2328;--sub:#6b7076;--line:#d9dce0;--bg:#f4f5f6;--pri:#b4462f;--ok:#2f7a4a;--err:#b42318}
@@ -29,7 +29,6 @@ select,input,textarea{font-family:inherit;color:inherit;background:#fff;border:1
 .pk:last-of-type{border-bottom:1px solid var(--line)}
 .pk b{font-weight:800}
 .ck{width:64px;height:64px;border-radius:50%;background:var(--ok);color:#fff;font-size:38px;line-height:64px;text-align:center;margin:0 auto 14px}
-.lucky{font-size:18px;color:var(--sub);text-align:center;margin-top:18px}
 .mt{font-size:23px;font-weight:800;text-align:center}
 .ms{font-size:18px;color:var(--sub);text-align:center;margin-top:10px}
 .err{color:var(--err);font-size:18px;text-align:center;margin-top:12px;min-height:1px}
@@ -50,8 +49,7 @@ select,input,textarea{font-family:inherit;color:inherit;background:#fff;border:1
 .fl>label{font-weight:600;padding-top:8px}
 .fl input,.fl select,.fl textarea{width:100%;font-size:15px;padding:8px 10px}
 .fl textarea{line-height:1.6;resize:vertical}
-.pzr{display:grid;grid-template-columns:24px 1fr 90px 40px;gap:8px;align-items:center;margin-bottom:8px}
-.pzr.tmr{grid-template-columns:24px 1fr 40px}
+.pzr{display:grid;grid-template-columns:24px 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
 .rn{color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
 .fl input[readonly]{background:#f4f5f6}
 .abtn{font-size:15px;font-weight:600;padding:9px 18px;border:0;border-radius:4px;background:var(--pri);color:#fff}
@@ -72,7 +70,7 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .pp{display:grid;grid-template-columns:90px 1fr 1fr 1fr 80px;gap:8px}
 .pp input,.pp select{width:100%;font-size:15px;padding:8px}
 
-/* ---------- 스크린 (결과·추첨) ---------- */
+/* ---------- 결과 스크린 ---------- */
 .scr{background:#16181b;color:#fff;min-height:100vh}
 .sw{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4vh 4vw;text-align:center}
 .s-title{font-size:3.2vw;font-weight:700;color:#c9ccd1}
@@ -96,16 +94,6 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .cf{position:fixed;inset:0;pointer-events:none;z-index:5}
 .ctl{position:fixed;right:18px;bottom:16px;display:flex;gap:8px}
 .ctl button,.ctl select{background:#2a2d31;color:#fff;border:1px solid #444;border-radius:4px;padding:8px 14px;font-size:15px}
-.dtop{position:fixed;top:18px;left:0;right:0;display:flex;justify-content:center}
-.dtop select{background:#2a2d31;color:#fff;border:1px solid #444;border-radius:4px;font-size:2vw;padding:.6vw 1.2vw}
-.dno{font-size:22vw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.dno.hit{color:#e0a458}
-.dbtn{margin-top:3vh;font-size:2.4vw;font-weight:700;padding:1.4vw 5vw;border:0;border-radius:6px;background:var(--pri);color:#fff}
-.dbtn:disabled{opacity:.35}
-.wg{display:grid;grid-template-columns:repeat(10,1fr);gap:.8vw;width:min(84vw,1200px);margin-top:4vh}
-.wc{background:#24272b;border:1px solid #3a3e43;border-radius:4px;padding:.8vw 0 .5vw;font-size:2.4vw;font-weight:700;font-variant-numeric:tabular-nums}
-.wc button{display:block;margin:.3vw auto 0;background:none;border:0;color:#7d838a;font-size:1vw}
-.wc.ab{opacity:.35;text-decoration:line-through}
 
 /* ---------- 인쇄 ---------- */
 .prt{background:#ddd}
@@ -229,11 +217,10 @@ async function viewVote(raw) {
   vshow(vmsg('확인 중…'));
   let tok, voted, cfg = {};
   try {
-    const ts = await getDoc(doc(db, 'tokens', t));
+    const [ts, vs] = await Promise.all([getDoc(doc(db, 'tokens', t)), getDoc(doc(db, 'votes', t))]);
     if (!ts.exists()) return vshow(vmsg('등록되지 않은 카드예요', '카드 아래 코드를 확인해 주세요.'));
     tok = ts.data();
     if (tok.disabled) return vshow(vmsg('사용할 수 없는 카드예요', '진행요원에게 말씀해 주세요.'));
-    const vs = await getDoc(doc(db, 'votes', t));
     voted = vs.exists() ? vs.data() : null;
   } catch { return vshow(vmsg('연결이 원활하지 않아요', '잠시 후 다시 찍어 주세요.')); }
 
@@ -246,8 +233,7 @@ async function viewVote(raw) {
     let body;
     if (voted) {
       body = `<div class="card"><div class="ck">✓</div><div class="ct">투표가 완료되었어요</div>
-        ${picks([voted.r1, voted.r2, voted.r3])}
-        <div class="lucky">행운권 추첨 때 No. ${pad(tok.no)}를 확인해 주세요</div></div>`;
+        ${picks([voted.r1, voted.r2, voted.r3])}</div>`;
     } else if (cfg.status !== 'open' && st.step !== 'sending') {
       body = cfg.status === 'closed' ? vmsg('투표가 마감되었어요') : vmsg('아직 투표 시작 전이에요', '시작되면 이 화면이 저절로 바뀌어요.');
     } else if (st.step === 'pick') {
@@ -294,15 +280,13 @@ async function viewVote(raw) {
 
 /* ================= 관리자 공통 데이터 ================= */
 function liveData(onChange) {
-  const D = { cfg: {}, tokens: [], votes: [], draws: [], ready: 0 };
+  const D = { cfg: {}, tokens: [], votes: [], ready: 0 };
   const done = k => { D.ready |= k; onChange(k); };
   onSnapshot(cfgRef, s => { D.cfg = s.data() || {}; done(1); });
   onSnapshot(collection(db, 'tokens'), s => { D.tokens = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.no - b.no); done(2); });
   onSnapshot(collection(db, 'votes'), s => { D.votes = s.docs.map(d => ({ id: d.id, ...d.data() })); done(4); });
-  onSnapshot(collection(db, 'draws'), s => { D.draws = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at?.seconds || 9e12) - (b.at?.seconds || 9e12)); done(8); });
   return D;
 }
-const handedOut = D => D.tokens.filter(t => !t.disabled && (!D.cfg.lastNo || t.no <= D.cfg.lastNo)).length;
 
 /* ================= 관리자 화면 ================= */
 function viewAdmin() {
@@ -311,7 +295,7 @@ function viewAdmin() {
   let tab = 'set', rendered = '';
   app.innerHTML = `<div class="aw">
     <div class="atop"><b>송년회 관리</b><span class="sp"></span>
-      <a href="#screen" target="_blank">결과 화면 ↗</a><a href="#draw" target="_blank">추첨 화면 ↗</a>
+      <a href="#screen" target="_blank">결과 화면 ↗</a>
       <button class="lnk" id="lo">로그아웃</button></div>
     <div class="tabs">${TABS.map(([k, v]) => `<button data-t="${k}">${v}</button>`).join('')}</div>
     <div id="tc"></div></div>`;
@@ -321,7 +305,7 @@ function viewAdmin() {
   const D = liveData(() => paint());
 
   function paint() {
-    if ((D.ready & 15) !== 15) return;
+    if ((D.ready & 7) !== 7) return;
     $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     if (rendered !== tab) { rendered = tab; R[tab](); }
     L[tab] && L[tab]();
@@ -335,29 +319,24 @@ function viewAdmin() {
   R.set = () => {
     const c = D.cfg, locked = D.votes.length > 0;
     const tmRow = (n = '') => `<div class="pzr tmr"><span class="rn"></span><input class="tmn" placeholder="팀 이름" value="${esc(n)}"${locked ? ' readonly' : ''}>${locked ? '<span></span>' : '<button class="lnk tmd">삭제</button>'}</div>`;
-    const renum = () => ['#tm', '#pz'].forEach(id => $$(id + ' .rn').forEach((e, i) => e.textContent = i + 1));
-    const pzRow = (p = { name: '', count: 1 }) => `<div class="pzr"><span class="rn"></span><input class="pzn" placeholder="상품명" value="${esc(p.name)}"><select class="pzc">${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}"${p.count === i + 1 ? ' selected' : ''}>${i + 1}명</option>`).join('')}</select><button class="lnk pzd">삭제</button></div>`;
+    const renum = () => {
+      $$('#tm .rn').forEach((e, i) => e.textContent = i + 1);
+      const n = Math.max(1, $$('#tm .pzr').length), sel = $('#sPlaces'), cur = +sel.value || c.places || 3;
+      sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${Math.min(cur, n) === i + 1 ? ' selected' : ''}>${i + 1}위까지</option>`).join('');
+    };
     $('#tc').innerHTML = `<div class="box"><div class="fl">
       <label>행사명</label><input id="sTitle" value="${esc(c.title || '2026 온정F&B 송년회')}">
       <label>참가팀</label><div><div id="tm">${(c.teams && c.teams.length ? c.teams : ['', '', '']).map(tmRow).join('')}</div>${locked ? '' : '<button class="abtn sec" id="tmAdd">+ 팀 추가</button>'}</div>
-      <label>발표 순위</label><select id="sPlaces">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}"${(c.places || 3) === i + 1 ? ' selected' : ''}>${i + 1}위까지</option>`).join('')}</select>
-      <label>상품</label><div><div id="pz">${(c.prizes && c.prizes.length ? c.prizes : [{ name: '', count: 1 }]).map(pzRow).join('')}</div><button class="abtn sec" id="pzAdd">+ 상품 추가</button></div>
-      <label>추첨 대상</label><select id="sMode">
-        <option value="all"${c.drawMode !== 'voted' ? ' selected' : ''}>나눠준 번호 전체</option>
-        <option value="voted"${c.drawMode === 'voted' ? ' selected' : ''}>투표한 번호만</option></select>
-      <label>나눠준 마지막 번호</label><input id="sLast" type="number" min="1" value="${c.lastNo || ''}" placeholder="비우면 전체">
+      <label>발표 순위</label><select id="sPlaces"></select>
     </div>
     <div class="row" style="margin-top:16px;padding-left:144px"><button class="abtn" id="sSave">저장</button><span class="am" id="sMsg"></span></div></div>`;
     renum();
     if ($('#tmAdd')) $('#tmAdd').onclick = () => { $('#tm').insertAdjacentHTML('beforeend', tmRow()); renum(); };
     $('#tm').onclick = e => { if (e.target.classList.contains('tmd')) { e.target.closest('.pzr').remove(); renum(); } };
-    $('#pzAdd').onclick = () => { $('#pz').insertAdjacentHTML('beforeend', pzRow()); renum(); };
-    $('#pz').onclick = e => { if (e.target.classList.contains('pzd')) { e.target.closest('.pzr').remove(); renum(); } };
     $('#sSave').onclick = async () => {
       const teams = $$('#tm .tmn').map(i => i.value.trim()).filter(Boolean);
-      const prizes = $$('#pz .pzr').map(r => ({ name: r.querySelector('.pzn').value.trim(), count: +r.querySelector('.pzc').value })).filter(p => p.name);
       if (teams.length < 3) return msg('#sMsg', '참가팀은 3팀 이상이어야 해요');
-      const data = { title: $('#sTitle').value.trim(), teams, prizes, drawMode: $('#sMode').value, lastNo: +$('#sLast').value || 0, places: +$('#sPlaces').value || 3 };
+      const data = { title: $('#sTitle').value.trim(), teams, places: +$('#sPlaces').value || 3 };
       if (!D.cfg.status) data.status = 'ready';
       try { await setDoc(cfgRef, data, { merge: true }); msg('#sMsg', '저장했어요', true); }
       catch { msg('#sMsg', '저장 실패 (관리자 권한 확인)'); }
@@ -444,11 +423,11 @@ function viewAdmin() {
   /* --- 투표 --- */
   R.vote = () => {
     $('#tc').innerHTML = `<div class="stats">
-        <div><span>상태</span><b id="vSt"></b></div><div><span>투표 / 배부</span><b id="vCnt"></b></div>
+        <div><span>상태</span><b id="vSt"></b></div><div><span>투표</span><b id="vCnt"></b></div>
         <div><span>QR</span><b id="vQr"></b></div><div><span>종이</span><b id="vPp"></b></div></div>
       <div class="box"><div class="row">
         <button class="abtn" id="vOpen">투표 시작</button><button class="abtn sec" id="vClose">투표 마감</button>
-        <span style="flex:1"></span><span class="am" id="rMsg"></span><button class="abtn sec" id="vReset" style="color:var(--err);border-color:var(--err)">투표·추첨 초기화</button></div></div>
+        <span style="flex:1"></span><span class="am" id="rMsg"></span><button class="abtn sec" id="vReset" style="color:var(--err);border-color:var(--err)">투표 초기화</button></div></div>
       <div class="box"><h3>종이 투표 입력</h3>
         <div class="pp"><input id="pNo" type="number" min="1" placeholder="번호">
         <select id="p1">${teamOpts()}</select><select id="p2">${teamOpts()}</select><select id="p3">${teamOpts()}</select>
@@ -461,17 +440,17 @@ function viewAdmin() {
       const b = $('#vReset');
       if (!b.dataset.sure) {
         b.dataset.sure = 1; b.textContent = '한 번 더 누르면 초기화'; b.style.background = 'var(--err)'; b.style.color = '#fff';
-        setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = '투표·추첨 초기화'; b.style.background = ''; b.style.color = 'var(--err)'; } }, 4000);
+        setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = '투표 초기화'; b.style.background = ''; b.style.color = 'var(--err)'; } }, 4000);
         return;
       }
       b.disabled = true; b.textContent = '초기화 중…';
       try {
-        const nv = D.votes.length, nd = D.draws.length;
-        const refs = [...D.votes.map(v => doc(db, 'votes', v.id)), ...D.draws.map(d => doc(db, 'draws', d.id))];
+        const nv = D.votes.length;
+        const refs = D.votes.map(v => doc(db, 'votes', v.id));
         for (let i = 0; i < refs.length; i += 400) { const wb = writeBatch(db); refs.slice(i, i + 400).forEach(r => wb.delete(r)); await wb.commit(); }
         await setDoc(cfgRef, { status: 'ready' }, { merge: true });
-        rendered = ''; paint(); msg('#rMsg', `초기화 완료 (투표 ${nv}건 · 추첨 ${nd}건 삭제)`, true);
-      } catch { b.disabled = false; b.textContent = '투표·추첨 초기화'; delete b.dataset.sure; b.style.background = ''; b.style.color = 'var(--err)'; msg('#rMsg', '초기화 실패'); }
+        rendered = ''; paint(); msg('#rMsg', `초기화 완료 (투표 ${nv}건 삭제)`, true);
+      } catch { b.disabled = false; b.textContent = '투표 초기화'; delete b.dataset.sure; b.style.background = ''; b.style.color = 'var(--err)'; msg('#rMsg', '초기화 실패'); }
     };
     $('#pAdd').onclick = async () => {
       const no = +$('#pNo').value, r = [+$('#p1').value, +$('#p2').value, +$('#p3').value];
@@ -490,7 +469,7 @@ function viewAdmin() {
   L.vote = () => {
     const st = D.cfg.status || 'ready';
     $('#vSt').textContent = STATUS[st];
-    $('#vCnt').textContent = `${D.votes.length} / ${handedOut(D)}`;
+    $('#vCnt').textContent = `${D.votes.length}명`;
     $('#vQr').textContent = D.votes.filter(v => v.by !== 'paper').length;
     $('#vPp').textContent = D.votes.filter(v => v.by === 'paper').length;
     $('#vOpen').disabled = st === 'open'; $('#vClose').disabled = st !== 'open';
@@ -511,19 +490,12 @@ function viewAdmin() {
   R.res = () => {
     $('#tc').innerHTML = `<div class="box"><h3>장기자랑 순위</h3>
         <table class="t"><thead><tr><th class="n" style="text-align:left;width:60px">순위</th><th>팀</th>
-        <th class="n">1위표</th><th class="n">2위표</th><th class="n">3위표</th><th class="n">점수</th></tr></thead><tbody id="rList"></tbody></table></div>
-      <div class="box"><h3>행운권 당첨</h3>
-        <table class="t"><thead><tr><th style="width:200px">상품</th><th class="n" style="text-align:left">인원</th><th>당첨 번호</th></tr></thead><tbody id="wList"></tbody></table></div>`;
+        <th class="n">1위표</th><th class="n">2위표</th><th class="n">3위표</th><th class="n">점수</th></tr></thead><tbody id="rList"></tbody></table></div>`;
   };
   L.res = () => {
     $('#rList').innerHTML = ranking(D.cfg.teams, D.votes).map(x => `<tr><td>${x.rank}</td><td>${x.no}. ${esc(x.name)}</td>
       <td class="n">${x.c1}</td><td class="n">${x.c2}</td><td class="n">${x.c3}</td><td class="n"><b>${x.score}</b></td></tr>`).join('')
       || `<tr><td colspan="6" style="color:var(--sub)">팀이 없어요</td></tr>`;
-    $('#wList').innerHTML = (D.cfg.prizes || []).map((p, i) => {
-      const w = D.draws.filter(d => d.prize === i && !d.absent);
-      return `<tr><td>${esc(p.name)}</td><td class="n" style="text-align:left">${w.length} / ${p.count}</td>
-        <td style="font-variant-numeric:tabular-nums">${w.map(d => pad(d.no)).join(', ') || '-'}</td></tr>`;
-    }).join('') || `<tr><td colspan="3" style="color:var(--sub)">상품이 없어요</td></tr>`;
   };
 }
 
@@ -578,7 +550,7 @@ function viewScreen() {
     if (c.status !== 'closed') {
       reveal = 0;
       app.innerHTML = `<div class="sw"><div class="s-title">${esc(c.title || '송년회')} 장기자랑</div>
-        <div class="s-big">${D.votes.length} <span style="color:#6b7076">/ ${handedOut(D)}</span></div>
+        <div class="s-big">${D.votes.length}<span style="font-size:.45em;color:#9aa0a6;margin-left:.15em">명 투표</span></div>
         <div class="s-sub">${c.status === 'open' ? '투표 진행 중 · 카드의 QR을 찍어 주세요' : '투표 준비 중'}</div></div>`;
       return;
     }
@@ -626,62 +598,6 @@ function viewScreen() {
   document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'ArrowRight') && D.cfg.status === 'closed') { e.preventDefault(); next(); } });
 }
 
-/* ================= 추첨 스크린 ================= */
-function viewDraw() {
-  document.body.className = 'scr';
-  let pi = -1, spinning = false, shown = null, hit = false;
-  const D = liveData(() => { if (!spinning) paint(); });
-
-  const won = () => new Set(D.draws.map(d => d.no));
-  const eligible = () => {
-    const base = D.cfg.drawMode === 'voted' ? D.votes.map(v => v.no) : D.tokens.filter(t => !t.disabled && (!D.cfg.lastNo || t.no <= D.cfg.lastNo)).map(t => t.no);
-    const w = won(); return [...new Set(base)].filter(n => !w.has(n));
-  };
-  const winners = i => D.draws.filter(d => d.prize === i);
-
-  function paint() {
-    if ((D.ready & 15) !== 15) return;
-    const prizes = D.cfg.prizes || [];
-    if (!prizes.length) { app.innerHTML = `<div class="sw"><div class="s-sub">관리자 화면에서 상품을 먼저 입력해 주세요</div></div>`; return; }
-    if (pi < 0 || pi >= prizes.length) { pi = prizes.findIndex((p, i) => winners(i).filter(d => !d.absent).length < p.count); if (pi < 0) pi = 0; }
-    const p = prizes[pi], ws = winners(pi), got = ws.filter(d => !d.absent).length, el = eligible();
-    const full = got >= p.count;
-    app.innerHTML = `<div class="dtop"><select id="ps">${prizes.map((x, i) => `<option value="${i}"${i === pi ? ' selected' : ''}>${esc(x.name)} (${winners(i).filter(d => !d.absent).length}/${x.count})</option>`).join('')}</select></div>
-      <div class="sw">
-        <div class="s-title">${esc(p.name)} · ${got} / ${p.count}</div>
-        <div class="dno${hit ? ' hit' : ''}" id="big"${shown == null ? ' style="color:#3a3e43"' : ''}>${shown == null ? '000' : pad(shown)}</div>
-        <button class="dbtn" id="go"${full || !el.length ? ' disabled' : ''}>${full ? '추첨 완료' : !el.length ? '남은 번호 없음' : '추첨'}</button>
-        <div class="wg">${ws.map(d => `<div class="wc${d.absent ? ' ab' : ''}">${pad(d.no)}<button data-ab="${d.id}">${d.absent ? '취소' : '불참'}</button></div>`).join('')}</div>
-      </div>
-      <div class="ctl"><span style="color:#6b7076;font-size:14px;align-self:center">남은 번호 ${el.length}</span></div>`;
-    $('#ps').onchange = e => { pi = +e.target.value; shown = null; hit = false; paint(); };
-    $('#go').onclick = go;
-    $$('[data-ab]').forEach(b => b.onclick = () => {
-      const d = D.draws.find(x => x.id === b.dataset.ab);
-      updateDoc(doc(db, 'draws', d.id), { absent: !d.absent });
-    });
-  }
-
-  async function go() {
-    const el = eligible(), p = D.cfg.prizes[pi];
-    if (!el.length || spinning) return;
-    const no = el[randInt(el.length)];
-    spinning = true; hit = false; $('#go').disabled = true;
-    try { await addDoc(collection(db, 'draws'), { prize: pi, prizeName: p.name, no, absent: false, at: serverTimestamp() }); }
-    catch { spinning = false; paint(); return; }
-    const big = $('#big'), t0 = performance.now(), dur = 2800;
-    big.classList.remove('hit'); big.style.color = '';
-    const tick = () => {
-      const k = (performance.now() - t0) / dur;
-      if (k >= 1) { shown = no; hit = true; spinning = false; paint(); return; }
-      big.textContent = pad(el[randInt(el.length)]);
-      setTimeout(tick, 40 + 260 * k * k);
-    };
-    tick();
-  }
-  document.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); const b = $('#go'); if (b && !b.disabled) go(); } });
-}
-
 /* ================= 카드 인쇄 ================= */
 async function viewPrint() {
   document.body.className = 'prt';
@@ -725,13 +641,13 @@ async function viewPrint() {
 /* ================= 라우터 ================= */
 const view = location.hash.replace('#', '');
 window.addEventListener('hashchange', () => location.reload());
-if (['admin', 'screen', 'draw', 'print'].includes(view)) {
+if (['admin', 'screen', 'print'].includes(view)) {
   let started = false;
   onAuthStateChanged(auth, u => {
     if (!u) { started = false; return renderLogin(); }
     if (started) return;
     started = true;
-    ({ admin: viewAdmin, screen: viewScreen, draw: viewDraw, print: viewPrint })[view]();
+    ({ admin: viewAdmin, screen: viewScreen, print: viewPrint })[view]();
   });
 } else {
   viewVote(new URLSearchParams(location.search).get('t'));
