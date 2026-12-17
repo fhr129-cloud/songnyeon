@@ -231,6 +231,7 @@ function renderLogin() {
 }
 
 /* ================= 투표 화면 ================= */
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 function vshow(html) { document.body.className = ''; app.innerHTML = `<div class="vw">${html}</div>`; }
 const vmsg = (t, s = '') => `<div class="card"><div class="mt">${t}</div>${s ? `<div class="ms">${s}</div>` : ''}</div>`;
 
@@ -250,12 +251,16 @@ async function viewVote(raw) {
   vshow(vmsg('확인 중…'));
   let tok, voted, cfg = {};
   try {
-    const [ts, vs] = await Promise.all([getDoc(doc(db, 'tokens', t)), getDoc(doc(db, 'votes', t))]);
+    const [ts, vs] = await withTimeout(Promise.all([getDoc(doc(db, 'tokens', t)), getDoc(doc(db, 'votes', t))]), 10000);
     if (!ts.exists()) return vshow(vmsg('등록되지 않은 카드예요', '카드 아래 코드를 확인해 주세요.'));
     tok = ts.data();
     if (tok.disabled) return vshow(vmsg('사용할 수 없는 카드예요', '진행요원에게 말씀해 주세요.'));
     voted = vs.exists() ? vs.data() : null;
-  } catch { return vshow(vmsg('연결이 원활하지 않아요', '잠시 후 다시 찍어 주세요.')); }
+  } catch {
+    vshow(`<div class="card"><div class="mt">연결이 원활하지 않아요</div><div class="ms">인터넷 연결을 확인해 주세요.</div><button class="btn" id="retry">다시 시도</button></div>`);
+    $('#retry').onclick = () => viewVote(raw);
+    return;
+  }
 
   const st = { sel: [0, 0, 0], step: 'pick', err: '' };
   const tname = n => { const nm = (cfg.teams || [])[n - 1]; return nm ? `${n}. ${esc(nm)}` : `${n}번 팀`; };
@@ -294,21 +299,31 @@ async function viewVote(raw) {
   async function submit() {
     st.step = 'sending'; draw();
     const [r1, r2, r3] = st.sel;
+    const w = setDoc(doc(db, 'votes', t), { no: tok.no, r1, r2, r3, at: serverTimestamp(), by: 'qr' });
+    // 늦게라도 서버에 들어가면 완료 화면으로 바꿈
+    w.then(() => { if (!voted) { voted = { r1, r2, r3 }; draw(); } }).catch(() => {});
     try {
-      await setDoc(doc(db, 'votes', t), { no: tok.no, r1, r2, r3, at: serverTimestamp(), by: 'qr' });
+      await withTimeout(w, 10000);
       voted = { r1, r2, r3 };
     } catch {
       try {
-        const vs = await getDoc(doc(db, 'votes', t));
+        const vs = await withTimeout(getDoc(doc(db, 'votes', t)), 6000);
         if (vs.exists()) voted = vs.data();
         else st.err = cfg.status !== 'open' ? '투표가 마감되었어요' : '전송이 안 됐어요. 다시 눌러 주세요.';
-      } catch { st.err = '전송이 안 됐어요. 다시 눌러 주세요.'; }
+      } catch { st.err = '인터넷 연결이 불안정해요. 연결을 확인하고 다시 눌러 주세요.'; }
       st.step = 'confirm';
     }
     draw();
   }
 
-  onSnapshot(cfgRef, s => { cfg = s.data() || {}; if (st.step !== 'sending') draw(); });
+  let cfgKey = '';
+  onSnapshot(cfgRef, s => {
+    cfg = s.data() || {};
+    const k = JSON.stringify([cfg.status, cfg.title, cfg.teams]);
+    if (k === cfgKey) return;
+    cfgKey = k;
+    if (st.step !== 'sending') draw();
+  });
 }
 
 /* 사진 줄이기: 긴 변 1000px JPEG, 700KB 이하 */
