@@ -49,8 +49,9 @@ select,input,textarea{font-family:inherit;color:inherit;background:#fff;border:1
 .fl>label{font-weight:600;padding-top:8px}
 .fl input,.fl select,.fl textarea{width:100%;font-size:15px;padding:8px 10px}
 .fl textarea{line-height:1.6;resize:vertical}
-.pzr{display:grid;grid-template-columns:24px 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
-.pzr.gf{grid-template-columns:24px 1fr 90px 52px 40px}
+.pzr{display:grid;grid-template-columns:32px 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
+.pzr.gf{grid-template-columns:32px 1fr 90px 52px 40px}
+.pzr.rp{grid-template-columns:32px 1fr 52px 40px}
 .gimg{height:37px;border:1px dashed #b9bdc2;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub);cursor:pointer;position:relative;background:#fff center/cover no-repeat}
 .gimg.has{border-style:solid}
 .gimg .gx{position:absolute;top:-7px;right:-7px;width:16px;height:16px;line-height:15px;border-radius:50%;background:#1f2328;color:#fff;font-size:11px;font-weight:400;text-align:center}
@@ -81,8 +82,13 @@ table.t .n{text-align:right;font-variant-numeric:tabular-nums;width:80px}
 .s-big{font-size:9vw;font-weight:800;margin:3vh 0 1vh;font-variant-numeric:tabular-nums}
 .s-sub{font-size:2.4vw;color:#9aa0a6}
 .pod{width:min(90vw,1500px);margin-top:4vh}
-.pr{display:grid;grid-template-columns:9vw minmax(0,1fr) 9vw;align-items:center;padding:2.4vh 2vw;border-bottom:1px solid #33373c;font-size:3.6vw}
+.pr{display:grid;grid-template-columns:9vw minmax(0,1fr) var(--pzw,0) 9vw;column-gap:1.6vw;align-items:center;padding:2.4vh 2vw;border-bottom:1px solid #33373c;font-size:3.6vw}
 .pr .nm{white-space:nowrap;overflow:hidden;min-width:0}
+.pr .pz{display:grid;grid-template-columns:4.2em minmax(0,1fr);align-items:center;gap:.6em;font-size:.52em;font-weight:700;color:#e8cf9a;min-width:0}
+.pr .pz i{display:flex;align-items:center;justify-content:center;height:2.6em}
+.pr .pz img{max-height:2.6em;max-width:4.2em;width:auto;height:auto;border-radius:.35em;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.pr .pz span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.pr.hid .pz{opacity:.75}
 .pr .r{font-weight:800;color:#e0a458;text-align:left}
 .pr .nm{text-align:left;font-weight:700}
 .pr .sc{text-align:right;color:#9aa0a6;font-size:.72em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -354,7 +360,7 @@ function viewAdmin() {
   const D = liveData(() => paint());
   const G = {};
   const paintThumb = r => { const el = r.querySelector('.gimg'), u = G[r.dataset.id]; el.classList.toggle('has', !!u); el.style.backgroundImage = u ? `url("${u}")` : ''; el.innerHTML = u ? '<b class="gx" title="사진 빼기">×</b>' : '사진'; };
-  onSnapshot(collection(db, 'gifts'), s => { for (const k in G) delete G[k]; s.docs.forEach(d => G[d.id] = d.data().img); $$('#gf .pzr').forEach(paintThumb); });
+  onSnapshot(collection(db, 'gifts'), s => { for (const k in G) delete G[k]; s.docs.forEach(d => G[d.id] = d.data().img); $$('#gf .pzr, #rp .pzr').forEach(paintThumb); });
 
   function paint() {
     if ((D.ready & 15) !== 15) return;
@@ -362,7 +368,7 @@ function viewAdmin() {
     if (rendered !== tab) { rendered = tab; R[tab](); }
     L[tab] && L[tab]();
   }
-  const msg = (id, text, ok) => { const e = $(id); e.textContent = text; e.className = 'am ' + (ok ? 'ok' : 'no'); if (ok) setTimeout(() => e.textContent = '', 2500); };
+  const msg = (id, text, ok) => { const e = $(id); if (!e) return; clearTimeout(e._t); e.textContent = text; e.className = 'am ' + (ok ? 'ok' : 'no'); if (ok) e._t = setTimeout(() => e.textContent = '', 2500); };
   const teamOpts = () => `<option value="0">선택</option>` + (D.cfg.teams || []).map((n, i) => `<option value="${i + 1}">${i + 1}. ${esc(n)}</option>`).join('');
 
   const R = {}, L = {};
@@ -372,15 +378,26 @@ function viewAdmin() {
     const c = D.cfg, locked = D.votes.length > 0, gLocked = D.draws.length > 0;
     const gfRow = (p = { name: '', count: 1 }) => `<div class="pzr gf" data-id="${esc(p.id || genCode() + Date.now().toString(36))}"><span class="rn"></span><input class="gfn" placeholder="선물 이름" value="${esc(p.name)}"${gLocked ? ' readonly' : ''}><select class="gfc"${gLocked ? ' disabled' : ''}>${Array.from({ length: 50 }, (_, i) => `<option value="${i + 1}"${p.count === i + 1 ? ' selected' : ''}>${i + 1}명</option>`).join('')}</select><div class="gimg" title="사진 넣기">사진</div>${gLocked ? '<span></span>' : '<button class="lnk gfd">삭제</button>'}</div>`;
     const tmRow = (n = '') => `<div class="pzr tmr"><span class="rn"></span><input class="tmn" placeholder="팀 이름" value="${esc(n)}"${locked ? ' readonly' : ''}>${locked ? '<span></span>' : '<button class="lnk tmd">삭제</button>'}</div>`;
+    const rpRow = (i, p = {}) => `<div class="pzr rp" data-id="${esc(p.id || genCode() + Date.now().toString(36) + i)}"><span class="rn">${i + 1}위</span><input class="rpn" placeholder="상품 이름 (없으면 비워두기)" value="${esc(p.name || '')}"><div class="gimg" title="사진 넣기">사진</div><span></span></div>`;
+    const collectRp = () => $$('#rp .pzr').map(r => ({ id: r.dataset.id, name: r.querySelector('.rpn').value.trim() }));
+    const rpCache = (c.rankPrizes || []).slice();
+    const renderRp = () => {
+      collectRp().forEach((p, i) => rpCache[i] = p);
+      const n = +$('#sPlaces').value || 3;
+      $('#rp').innerHTML = Array.from({ length: n }, (_, i) => rpRow(i, rpCache[i])).join('');
+      $$('#rp .pzr').forEach(paintThumb);
+    };
     const renum = () => {
       $$('#tm .rn').forEach((e, i) => e.textContent = i + 1);
       const n = Math.max(1, $$('#tm .pzr').length), sel = $('#sPlaces'), cur = +sel.value || c.places || 3;
       sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${Math.min(cur, n) === i + 1 ? ' selected' : ''}>${i + 1}위까지</option>`).join('');
+      renderRp();
     };
     $('#tc').innerHTML = `<div class="box"><div class="fl">
       <label>행사명</label><input id="sTitle" value="${esc(c.title || '2026 온정F&B 송년회')}">
       <label>참가팀</label><div><div id="tm">${(c.teams && c.teams.length ? c.teams : ['', '', '']).map(tmRow).join('')}</div>${locked ? '' : '<button class="abtn sec" id="tmAdd">+ 팀 추가</button>'}</div>
       <label>발표 순위</label><select id="sPlaces"></select>
+      <label>순위 상품</label><div id="rp"></div>
     </div>
     <div class="row" style="margin-top:16px;padding-left:144px"><button class="abtn" id="sSave">저장</button><span class="am" id="sMsg"></span></div></div>
     <div class="box"><h3>행운권 추첨</h3><div class="fl">
@@ -393,15 +410,21 @@ function viewAdmin() {
     <div class="row" style="margin-top:16px;padding-left:144px"><button class="abtn" id="gSave">저장</button><span class="am" id="gMsg"></span></div>
     <input type="file" id="gfFile" accept="image/*" hidden></div>`;
     renum();
+    $('#sPlaces').onchange = renderRp;
     const gnum = () => $$('#gf .rn').forEach((e, i) => e.textContent = i + 1);
     gnum(); $$('#gf .pzr').forEach(paintThumb);
     if ($('#gfAdd')) $('#gfAdd').onclick = () => { $('#gf').insertAdjacentHTML('beforeend', gfRow()); gnum(); paintThumb($('#gf .pzr:last-child')); };
-    let picking = null;
+    let picking = null, afterPick = null, pickMsg = '#gMsg';
+    const imgClick = (e, after, m) => {
+      if (e.target.classList.contains('gx')) { e.stopPropagation(); deleteDoc(doc(db, 'gifts', e.target.closest('.pzr').dataset.id)); return true; }
+      const g = e.target.closest('.gimg'); if (g) { picking = g.closest('.pzr'); afterPick = after; pickMsg = m; $('#gfFile').click(); return true; }
+      return false;
+    };
     $('#gf').onclick = e => {
       if (e.target.classList.contains('gfd')) { e.target.closest('.pzr').remove(); gnum(); return; }
-      if (e.target.classList.contains('gx')) { e.stopPropagation(); deleteDoc(doc(db, 'gifts', e.target.closest('.pzr').dataset.id)); return; }
-      const g = e.target.closest('.gimg'); if (g) { picking = g.closest('.pzr'); $('#gfFile').click(); }
+      imgClick(e, async r => { if (!(D.cfg.prizes || []).some(p => p.id === r.dataset.id) && r.querySelector('.gfn').value.trim()) await savePrizes(); }, '#gMsg');
     };
+    $('#rp').onclick = e => imgClick(e, async r => { if (!(D.cfg.rankPrizes || []).some(p => p && p.id === r.dataset.id)) await setDoc(cfgRef, { rankPrizes: collectRp() }, { merge: true }); }, '#sMsg');
     const savePrizes = () => {
       const prizes = $$('#gf .pzr').map(r => ({ id: r.dataset.id, name: r.querySelector('.gfn').value.trim(), count: +r.querySelector('.gfc').value })).filter(p => p.name);
       return setDoc(cfgRef, { prizes, drawMode: $('#gMode').value, lastNo: +$('#gLast').value || 0 }, { merge: true });
@@ -409,12 +432,12 @@ function viewAdmin() {
     $('#gfFile').onchange = async e => {
       const f = e.target.files[0], row = picking; e.target.value = '';
       if (!f || !row) return;
-      msg('#gMsg', '사진 올리는 중…', true);
+      const m = pickMsg; msg(m, '사진 올리는 중…', true);
       try {
         await setDoc(doc(db, 'gifts', row.dataset.id), { img: await shrinkImage(f) });
-        if (!(D.cfg.prizes || []).some(p => p.id === row.dataset.id) && row.querySelector('.gfn').value.trim()) await savePrizes();
-        msg('#gMsg', '사진을 넣었어요', true);
-      } catch { msg('#gMsg', '사진 올리기 실패'); }
+        if (afterPick) await afterPick(row);
+        msg(m, '사진을 넣었어요', true);
+      } catch { msg(m, '사진 올리기 실패'); }
     };
     $('#gSave').onclick = async () => {
       try { await savePrizes(); msg('#gMsg', '저장했어요', true); }
@@ -425,7 +448,7 @@ function viewAdmin() {
     $('#sSave').onclick = async () => {
       const teams = $$('#tm .tmn').map(i => i.value.trim()).filter(Boolean);
       if (teams.length < 3) return msg('#sMsg', '참가팀은 3팀 이상이어야 해요');
-      const data = { title: $('#sTitle').value.trim(), teams, places: +$('#sPlaces').value || 3 };
+      const data = { title: $('#sTitle').value.trim(), teams, places: +$('#sPlaces').value || 3, rankPrizes: collectRp() };
       if (!D.cfg.status) data.status = 'ready';
       try { await setDoc(cfgRef, data, { merge: true }); msg('#sMsg', '저장했어요', true); }
       catch { msg('#sMsg', '저장 실패 (관리자 권한 확인)'); }
@@ -578,7 +601,7 @@ function viewAdmin() {
   /* --- 결과 --- */
   R.res = () => {
     $('#tc').innerHTML = `<div class="box"><h3>장기자랑 순위</h3>
-        <table class="t"><thead><tr><th class="n" style="text-align:left;width:60px">순위</th><th>팀</th>
+        <table class="t"><thead><tr><th class="n" style="text-align:left;width:60px">순위</th><th>팀</th><th>상품</th>
         <th class="n">1위표</th><th class="n">2위표</th><th class="n">3위표</th><th class="n">점수</th></tr></thead><tbody id="rList"></tbody></table></div>
       <div class="box"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">행운권 당첨</h3><span style="flex:1"></span><span class="am" id="dMsg2"></span>
         <button class="abtn sec" id="dReset" style="color:var(--err);border-color:var(--err)">추첨 초기화</button></div>
@@ -596,9 +619,10 @@ function viewAdmin() {
     };
   };
   L.res = () => {
-    $('#rList').innerHTML = ranking(D.cfg.teams, D.votes).map(x => `<tr><td>${x.rank}</td><td>${esc(x.name)}</td>
+    const N = Math.min(D.cfg.places || 3, (D.cfg.teams || []).length), rp = D.cfg.rankPrizes || [];
+    $('#rList').innerHTML = ranking(D.cfg.teams, D.votes).map(x => `<tr><td>${x.rank}</td><td>${esc(x.name)}</td><td style="color:var(--sub)">${x.rank <= N && rp[x.rank - 1] ? esc(rp[x.rank - 1].name) : ''}</td>
       <td class="n">${x.c1}</td><td class="n">${x.c2}</td><td class="n">${x.c3}</td><td class="n"><b>${x.score}</b></td></tr>`).join('')
-      || `<tr><td colspan="6" style="color:var(--sub)">팀이 없어요</td></tr>`;
+      || `<tr><td colspan="7" style="color:var(--sub)">팀이 없어요</td></tr>`;
     $('#wList').innerHTML = (D.cfg.prizes || []).map((p, i) => {
       const w = D.draws.filter(d => d.prize === i && !d.absent);
       return `<tr><td>${esc(p.name)}</td><td>${w.length} / ${p.count}</td><td style="font-variant-numeric:tabular-nums">${w.map(d => pad(d.no)).join(', ') || '-'}</td></tr>`;
@@ -656,6 +680,9 @@ function viewScreen() {
   document.body.className = 'scr';
   let reveal = 0, busy = false, spinRow = -1, fresh = -1;
   const D = liveData(() => { if (!busy) paint(); }, false);
+  const G = {};
+  onSnapshot(collection(db, 'gifts'), s => { for (const k in G) delete G[k]; s.docs.forEach(d => G[d.id] = d.data().img); if (!busy) paint(); });
+  const pzCell = rank => { const p = (D.cfg.rankPrizes || [])[rank - 1]; if (!p || !(p.name || G[p.id])) return '<span></span>'; return `<span class="pz"><i>${G[p.id] ? `<img src="${G[p.id]}" alt="">` : ''}</i><span>${esc(p.name)}</span></span>`; };
   const places = () => Math.max(1, Math.min(D.cfg.places || 3, (D.cfg.teams || []).length || 1));
   const fit = el => { el.style.fontSize = ''; const w = el.clientWidth; if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * .97) + 'px'; };
 
@@ -675,10 +702,11 @@ function viewScreen() {
       const shown = reveal >= N - i, spin = spinRow === i;
       const cls = ['pr', shown ? '' : 'hid', spin ? 'spin' : '', fresh === i ? 'pop' : '', shown && i === 0 ? 'win' : ''].filter(Boolean).join(' ');
       return `<div class="${cls}" data-i="${i}" style="${rowStyle}"><span class="r">${x.rank}위</span>
-        <span class="nm">${shown || spin ? esc(x.name) : '?'}</span><span class="sc" data-s="${x.score}">${shown ? (fresh === i ? 0 : x.score) + '점' : ''}</span></div>`;
+        <span class="nm">${shown || spin ? esc(x.name) : '?'}</span>${pzCell(x.rank)}<span class="sc" data-s="${x.score}">${shown ? (fresh === i ? 0 : x.score) + '점' : ''}</span></div>`;
     }).join('');
     const ttl = spinRow === 0 ? '대망의 1위는…' : `${esc(c.title || '송년회')} 장기자랑 결과`;
-    app.innerHTML = `<div class="sw"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}">${rows}</div></div>
+    const hasPz = (c.rankPrizes || []).slice(0, N).some(p => p && (p.name || G[p.id]));
+    app.innerHTML = `<div class="sw"><div class="s-title">${ttl}</div><div class="pod${spinRow === 0 ? ' focus' : ''}" style="--pzw:${hasPz ? '27vw' : '0px'}">${rows}</div></div>
       <div class="ctl"><button id="bk">◀</button><button id="nx">${reveal < N ? `${N - reveal}위 공개` : '처음으로'}</button></div>`;
     $$('.pr .nm').forEach(fit);
     $('#nx').onclick = next;
